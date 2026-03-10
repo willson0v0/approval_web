@@ -70,8 +70,8 @@ function renderIndexPage(
           actionCell = `<a href="/approve?task_id=${escapeHtml(t.task_id)}" style="color:#0070f3">审批</a>`;
         } else if (t.status === 'PENDING' && !expired && isViewer) {
           actionCell = `<a href="/approve?task_id=${escapeHtml(t.task_id)}" style="color:#999">查看</a>`;
-        } else if (t.stdout_snippet) {
-          actionCell = `<span style="color:#888">有日志</span>`;
+        } else if (t.stdout_snippet !== undefined) {
+          actionCell = `<a href="/result/${escapeHtml(t.task_id)}" style="color:#0070f3">查看结果</a>`;
         }
 
         return `<tr>
