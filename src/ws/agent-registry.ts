@@ -18,6 +18,7 @@ export interface AgentSession {
 
 export class AgentRegistry {
   private sessions: Map<string, AgentSession> = new Map();
+  private ghostBuffer: Map<string, PendingResult[]> = new Map();
 
   register(machineLabel: string, ws: WebSocket): AgentSession {
     const session: AgentSession = {
@@ -29,6 +30,15 @@ export class AgentRegistry {
       pendingResults: [],
     };
     this.sessions.set(machineLabel, session);
+
+    // Migrate ghost buffer
+    const ghost = this.ghostBuffer.get(machineLabel);
+    if (ghost && ghost.length > 0) {
+      session.pendingResults.push(...ghost);
+      this.ghostBuffer.delete(machineLabel);
+      console.log(`[agent-registry] Migrated ${ghost.length} buffered results for ${machineLabel}`);
+    }
+
     return session;
   }
 
@@ -48,11 +58,14 @@ export class AgentRegistry {
   }
 
   bufferResult(machineLabel: string, result: PendingResult): void {
-    let session = this.sessions.get(machineLabel);
+    const session = this.sessions.get(machineLabel);
     if (!session) {
-      // Create a ghost entry with no ws (will be populated on reconnect)
-      // We can't create a real session without ws, so just log
-      console.warn(`[agent-registry] No session for ${machineLabel}, buffering discarded`);
+      // Buffer for future reconnect
+      if (!this.ghostBuffer.has(machineLabel)) {
+        this.ghostBuffer.set(machineLabel, []);
+      }
+      this.ghostBuffer.get(machineLabel)!.push(result);
+      console.log(`[agent-registry] No session for ${machineLabel}, buffered for reconnect`);
       return;
     }
     session.pendingResults.push(result);

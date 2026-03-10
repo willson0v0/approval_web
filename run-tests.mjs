@@ -141,13 +141,13 @@ function wsConnect(apiKey, timeoutMs = 3000) {
   });
 }
 
-function waitMsg(ws, type, timeoutMs = 5000) {
+function waitMsg(ws, type, timeoutMs = 5000, predicate = null) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`timeout waiting for ${type}`)), timeoutMs);
     const handler = data => {
       try {
         const msg = JSON.parse(data.toString());
-        if (msg.type === type) {
+        if (msg.type === type && (!predicate || predicate(msg))) {
           clearTimeout(timer);
           ws.off('message', handler);
           resolve(msg);
@@ -189,10 +189,11 @@ async function runTests() {
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
     if (typeof ack.taskId !== 'number') throw new Error(`taskId 类型错误: ${JSON.stringify(ack)}`);
 
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
     const ar = await approveTask(ack.taskId);
     if (ar.status !== 302 && ar.status !== 200) throw new Error(`审批失败: ${ar.status} ${ar.body.slice(0,100)}`);
 
-    const result = await waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const result = await resultPromise;
     if (result.taskId !== ack.taskId) throw new Error(`taskId 不匹配: ${result.taskId} vs ${ack.taskId}`);
     if (result.action !== 'approve') throw new Error(`action 不是 approve: ${result.action}`);
     ws.send(JSON.stringify({ type: 'RESULT_ACK', taskId: ack.taskId }));
@@ -210,9 +211,10 @@ async function runTests() {
     const requestId = crypto.randomUUID();
     ws.send(JSON.stringify({ type: 'SUBMIT_TASK', requestId, task: { command: 'echo reject', description: 'TC-021', requestedBy: 'tester', metadata: {} } }));
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
     const rr = await rejectTask(ack.taskId);
     if (rr.status !== 302 && rr.status !== 200) throw new Error(`拒绝失败: ${rr.status}`);
-    const result = await waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const result = await resultPromise;
     if (result.action !== 'reject') throw new Error(`action 不是 reject: ${result.action}`);
     ws.send(JSON.stringify({ type: 'RESULT_ACK', taskId: ack.taskId }));
     ws.close();
@@ -288,7 +290,7 @@ async function runTests() {
     await approveTask(ack.taskId);
     await new Promise(r => setTimeout(r, 500));
     ws.send(JSON.stringify({ type: 'SYNC_PENDING', machineLabel: MACHINE_LABEL }));
-    const result = await waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const result = await waitMsg(ws, 'APPROVAL_RESULT', 5000, msg => msg.taskId === ack.taskId);
     if (result.taskId === ack.taskId) {
       ws.send(JSON.stringify({ type: 'RESULT_ACK', taskId: ack.taskId }));
       record('TC-004', 'PASS', `SYNC_PENDING 恢复正确，taskId=${ack.taskId}`);
@@ -307,8 +309,9 @@ async function runTests() {
     const requestId = crypto.randomUUID();
     ws.send(JSON.stringify({ type: 'SUBMIT_TASK', requestId, task: { command: 'echo dedup', description: 'TC-006', requestedBy: 'tester', metadata: {} } }));
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
     await approveTask(ack.taskId);
-    const result = await waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const result = await resultPromise;
     ws.send(JSON.stringify({ type: 'RESULT_ACK', taskId: ack.taskId }));
     await new Promise(r => setTimeout(r, 500)); // Wait for executed_at to be set
 
