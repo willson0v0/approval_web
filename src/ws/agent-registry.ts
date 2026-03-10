@@ -14,6 +14,7 @@ export interface AgentSession {
   lastPingAt: number;
   isAlive: boolean;
   pendingResults: PendingResult[];
+  flushedTaskIds: Set<number>; // tasks pushed via flush but not yet RESULT_ACK'd
 }
 
 export class AgentRegistry {
@@ -28,6 +29,7 @@ export class AgentRegistry {
       lastPingAt: Date.now(),
       isAlive: true,
       pendingResults: [],
+      flushedTaskIds: new Set(),
     };
     this.sessions.set(machineLabel, session);
 
@@ -43,13 +45,20 @@ export class AgentRegistry {
   }
 
   unregister(machineLabel: string): void {
+    const session = this.sessions.get(machineLabel);
+    if (session) session.flushedTaskIds.clear();
     this.sessions.delete(machineLabel);
   }
 
-  getPendingTaskIds(machineLabel: string): Set<number> {
+  getFlushedTaskIds(machineLabel: string): Set<number> {
     const session = this.sessions.get(machineLabel);
     if (!session) return new Set();
-    return new Set(session.pendingResults.map(r => r.taskId));
+    return new Set(session.flushedTaskIds); // 返回副本
+  }
+
+  removeFlushedTaskId(machineLabel: string, taskId: number): void {
+    const session = this.sessions.get(machineLabel);
+    if (session) session.flushedTaskIds.delete(taskId);
   }
 
   getSession(machineLabel: string): AgentSession | undefined {
@@ -95,6 +104,7 @@ export class AgentRegistry {
           action: result.action,
           timestamp: result.timestamp,
         }));
+        session.flushedTaskIds.add(result.taskId);
       } catch (err) {
         console.error(`[agent-registry] Failed to flush result to ${machineLabel}:`, err);
         session.pendingResults.push(result); // re-queue on error

@@ -252,6 +252,7 @@ function handleResultAck(machineLabel: string, msg: WsMessage): void {
   try {
     db = openReadWrite();
     db.prepare('UPDATE tasks SET executed_at = ? WHERE task_id = ?').run(Date.now(), String(taskId));
+    agentRegistry.removeFlushedTaskId(machineLabel, Number(taskId));
     console.log(`[agent-hub] RESULT_ACK for task ${taskId} from ${machineLabel}`);
   } catch (err) {
     console.error('[agent-hub] handleResultAck error:', err);
@@ -264,8 +265,8 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
   let db;
   try {
     db = openReadWrite();
-    // Exclude tasks already queued in memory buffer (will be flushed separately)
-    const bufferedIds = agentRegistry.getPendingTaskIds(machineLabel);
+    // Exclude tasks already flushed but not yet ACK'd (flushedTaskIds set)
+    const flushedIds = agentRegistry.getFlushedTaskIds(machineLabel);
 
     const rows = db
       .prepare(`
@@ -276,8 +277,8 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
       `)
       .all(machineLabel) as Array<{ task_id: number; status: string }>;
 
-    // Filter out tasks already in memory buffer
-    const toSend = rows.filter(r => !bufferedIds.has(Number(r.task_id)));
+    // Filter out tasks already flushed but not yet ACK'd
+    const toSend = rows.filter(r => !flushedIds.has(Number(r.task_id)));
 
     console.log(`[agent-hub] SYNC_PENDING for ${machineLabel}: ${rows.length} tasks (${toSend.length} after dedup)`);
 
