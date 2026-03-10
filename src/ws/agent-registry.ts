@@ -46,6 +46,12 @@ export class AgentRegistry {
     this.sessions.delete(machineLabel);
   }
 
+  getPendingTaskIds(machineLabel: string): Set<number> {
+    const session = this.sessions.get(machineLabel);
+    if (!session) return new Set();
+    return new Set(session.pendingResults.map(r => r.taskId));
+  }
+
   getSession(machineLabel: string): AgentSession | undefined {
     return this.sessions.get(machineLabel);
   }

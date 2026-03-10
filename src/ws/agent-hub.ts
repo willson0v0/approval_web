@@ -264,7 +264,9 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
   let db;
   try {
     db = openReadWrite();
-    // Find tasks that are APPROVED or REJECTED but not yet executed
+    // Exclude tasks already queued in memory buffer (will be flushed separately)
+    const bufferedIds = agentRegistry.getPendingTaskIds(machineLabel);
+
     const rows = db
       .prepare(`
         SELECT task_id, status FROM tasks
@@ -274,9 +276,12 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
       `)
       .all(machineLabel) as Array<{ task_id: number; status: string }>;
 
-    console.log(`[agent-hub] SYNC_PENDING for ${machineLabel}: ${rows.length} tasks`);
+    // Filter out tasks already in memory buffer
+    const toSend = rows.filter(r => !bufferedIds.has(Number(r.task_id)));
 
-    for (const row of rows) {
+    console.log(`[agent-hub] SYNC_PENDING for ${machineLabel}: ${rows.length} tasks (${toSend.length} after dedup)`);
+
+    for (const row of toSend) {
       sendJson(ws, {
         type: 'APPROVAL_RESULT',
         taskId: Number(row.task_id),
