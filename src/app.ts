@@ -70,7 +70,7 @@ export function createApp(): express.Application {
         const machineLabel = task.machine_label;
         if (machineLabel) {
           const result: PendingResult = {
-            taskId: task.task_id as unknown as number,
+            taskId: Number(task.task_id),
             action: action as 'approve' | 'reject',
             timestamp: Date.now(),
             retryCount: 0,

@@ -110,7 +110,12 @@ export function createAgentHub(httpServer: Server): WebSocketServer {
 
     ws.on('close', () => {
       console.log(`[agent-hub] Disconnected: ${machineLabel}`);
-      agentRegistry.unregister(machineLabel);
+      // Only unregister if this ws is still the current session's ws
+      // (prevents late close events from a replaced connection from unregistering the new session)
+      const currentSession = agentRegistry.getSession(machineLabel);
+      if (currentSession && currentSession.ws === ws) {
+        agentRegistry.unregister(machineLabel);
+      }
     });
 
     ws.on('error', (err) => {

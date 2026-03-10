@@ -189,7 +189,7 @@ async function runTests() {
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
     if (typeof ack.taskId !== 'number') throw new Error(`taskId 类型错误: ${JSON.stringify(ack)}`);
 
-    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000, msg => msg.taskId === ack.taskId);
     const ar = await approveTask(ack.taskId);
     if (ar.status !== 302 && ar.status !== 200) throw new Error(`审批失败: ${ar.status} ${ar.body.slice(0,100)}`);
 
@@ -211,7 +211,7 @@ async function runTests() {
     const requestId = crypto.randomUUID();
     ws.send(JSON.stringify({ type: 'SUBMIT_TASK', requestId, task: { command: 'echo reject', description: 'TC-021', requestedBy: 'tester', metadata: {} } }));
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
-    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000, msg => msg.taskId === ack.taskId);
     const rr = await rejectTask(ack.taskId);
     if (rr.status !== 302 && rr.status !== 200) throw new Error(`拒绝失败: ${rr.status}`);
     const result = await resultPromise;
@@ -309,7 +309,7 @@ async function runTests() {
     const requestId = crypto.randomUUID();
     ws.send(JSON.stringify({ type: 'SUBMIT_TASK', requestId, task: { command: 'echo dedup', description: 'TC-006', requestedBy: 'tester', metadata: {} } }));
     const ack = await waitMsg(ws, 'TASK_ACK', 3000);
-    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000);
+    const resultPromise = waitMsg(ws, 'APPROVAL_RESULT', 5000, msg => msg.taskId === ack.taskId);
     await approveTask(ack.taskId);
     const result = await resultPromise;
     ws.send(JSON.stringify({ type: 'RESULT_ACK', taskId: ack.taskId }));
@@ -318,7 +318,7 @@ async function runTests() {
     ws.send(JSON.stringify({ type: 'SYNC_PENDING', machineLabel: MACHINE_LABEL }));
     let duplicateSent = false;
     try {
-      const result2 = await waitMsg(ws, 'APPROVAL_RESULT', 1500);
+      const result2 = await waitMsg(ws, 'APPROVAL_RESULT', 1500, msg => msg.taskId === ack.taskId);
       if (result2.taskId === ack.taskId) duplicateSent = true;
     } catch (_) {}
 
