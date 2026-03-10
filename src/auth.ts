@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import fs from 'fs';
 import path from 'path';
+import type { Request, Response, NextFunction } from 'express';
 
 export type UserRole = 'admin' | 'viewer';
 
@@ -115,3 +116,55 @@ export async function verifyCredentials(
 
 // Export for testing
 export { failedLogins };
+
+// ─── Agent API Key Auth ───────────────────────────────────────────────────────
+
+/**
+ * Parse AGENT_API_KEYS env var.
+ * Format: "machineLabel:hexKey,machineLabel2:hexKey2"
+ * Returns Map<apiKey, machineLabel>
+ */
+export function parseAgentApiKeys(raw?: string): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!raw) return map;
+  for (const entry of raw.split(',')) {
+    const trimmed = entry.trim();
+    const colonIdx = trimmed.indexOf(':');
+    if (colonIdx === -1) continue;
+    const label = trimmed.slice(0, colonIdx).trim();
+    const key = trimmed.slice(colonIdx + 1).trim();
+    if (label && key) {
+      map.set(key, label);
+    }
+  }
+  return map;
+}
+
+/**
+ * Authenticate by Bearer token against AGENT_API_KEYS env var.
+ * Returns machineLabel on success, null on failure.
+ */
+export function authenticateAgent(authHeader: string | undefined): string | null {
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  const key = authHeader.slice(7).trim();
+  const keyMap = parseAgentApiKeys(process.env['AGENT_API_KEYS']);
+  return keyMap.get(key) ?? null;
+}
+
+/** Alias for authenticateAgent (for routes that use the longer name) */
+export const authenticateAgentRequest = authenticateAgent;
+
+/**
+ * Express middleware for agent API key auth.
+ * Checks Authorization: Bearer <key> header against AGENT_API_KEYS env.
+ * Sets req.machineLabel on success.
+ */
+export function agentAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const machineLabel = authenticateAgent(req.headers['authorization']);
+  if (!machineLabel) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  (req as Request & { machineLabel: string }).machineLabel = machineLabel;
+  next();
+}

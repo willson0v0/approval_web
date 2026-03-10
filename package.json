@@ -14,12 +14,14 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@types/ws": "^8.18.1",
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^12.6.2",
     "csurf": "^1.11.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.0",
-    "express-session": "^1.19.0"
+    "express-session": "^1.19.0",
+    "ws": "^8.19.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

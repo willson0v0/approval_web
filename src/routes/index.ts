@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../middleware';
 import { openReadonly } from '../db';
+import { getMachineColor } from '../colors';
 
 export const indexRouter = Router();
 
@@ -14,6 +15,7 @@ interface TaskRow {
   created_at: number;
   expires_at: number;
   output?: string;
+  machine_label?: string;
 }
 
 function escapeHtml(str: string): string {
@@ -48,11 +50,14 @@ function renderIndexPage(
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const rows = tasks.length === 0
-    ? `<tr><td colspan="6" style="text-align:center;color:#999;padding:30px">暂无审批任务</td></tr>`
+    ? `<tr><td colspan="7" style="text-align:center;color:#999;padding:30px">暂无审批任务</td></tr>`
     : tasks.map(t => {
         const cmd = t.command.length > 100
           ? escapeHtml(t.command.slice(0, 100)) + '…'
           : escapeHtml(t.command);
+        const machineLabel = t.machine_label ?? 'vps';
+        const badgeColor = getMachineColor(machineLabel);
+        const machineBadge = `<span class="machine-badge" style="background-color:${badgeColor};color:white;padding:2px 8px;border-radius:4px;font-size:12px;">${escapeHtml(machineLabel)}</span>`;
         const createdAt = new Date(t.created_at).toLocaleString('zh-CN');
         const expired = Date.now() > t.expires_at;
         const expiresAt = new Date(t.expires_at).toLocaleString('zh-CN');
@@ -72,6 +77,7 @@ function renderIndexPage(
         return `<tr>
           <td style="max-width:200px;word-break:break-all;font-size:0.85em;color:#333">${cmd}</td>
           <td>${escapeHtml(t.description ?? '—')}</td>
+          <td>${machineBadge}</td>
           <td style="white-space:nowrap">${createdAt}</td>
           <td style="white-space:nowrap">${expiresDisplay}</td>
           <td>${statusBadge(t.status)}</td>
@@ -118,6 +124,7 @@ function renderIndexPage(
       <tr>
         <th>命令（前100字符）</th>
         <th>描述</th>
+        <th>来源机器</th>
         <th>提交时间</th>
         <th>超时时间</th>
         <th>状态</th>
@@ -150,7 +157,7 @@ indexRouter.get('/', requireAuth, (req: Request, res: Response) => {
     const countRow = db.prepare('SELECT COUNT(*) as cnt FROM tasks').get() as { cnt: number };
     const total = countRow.cnt;
     const tasks = db
-      .prepare('SELECT task_id, command, description, status, created_at, expires_at, output FROM tasks ORDER BY created_at DESC LIMIT ? OFFSET ?')
+      .prepare('SELECT task_id, command, description, status, machine_label, created_at, expires_at, output FROM tasks ORDER BY created_at DESC LIMIT ? OFFSET ?')
       .all(PAGE_SIZE, offset) as TaskRow[];
     res.send(renderIndexPage(tasks, page, total, isViewer));
   } catch (err) {

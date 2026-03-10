@@ -2,6 +2,10 @@ import { Router, Request, Response } from 'express';
 import { requireAuth, requireAdmin } from '../middleware';
 import { csrfMiddleware } from '../csrf';
 import { openReadWrite } from '../db';
+import { agentRegistry } from '../ws/agent-registry';
+import type { PendingResult } from '../ws/agent-registry';
+import { getMachineColor } from '../colors';
+import { WebSocket } from 'ws';
 import crypto from 'crypto';
 
 export const approveRouter = Router();
@@ -18,6 +22,7 @@ interface Task {
   task_id: string;
   command: string;
   status: string;
+  machine_label?: string;
   created_at: number;
   expires_at: number;
   submitted_by?: string;
@@ -57,6 +62,7 @@ function renderApprovePage(task: Task, csrfToken: string, isViewer = false): str
     <p><strong>提交时间：</strong>${createdAt}</p>
     <p><strong>提交者：</strong>${escapeHtml(task.submitted_by ?? 'unknown')}</p>
     <p><strong>状态：</strong>${escapeHtml(task.status)}</p>
+    ${task.machine_label ? `<p><strong>来源机器：</strong><span style="background-color:${getMachineColor(task.machine_label)};color:white;padding:4px 12px;border-radius:6px;font-size:14px;display:inline-block">${escapeHtml(task.machine_label)}</span></p>` : ''}
     <p><strong>来源会话 ID：</strong>${escapeHtml(task.agent_session_id ?? '未知')}</p>
     <p><strong>到期倒计时：</strong><span id="countdown">${remainingSec}s</span></p>
     <p><strong>任务背景：</strong>${escapeHtml(task.description ?? '（未提供）')}</p>
@@ -217,6 +223,27 @@ approveRouter.post('/approve/confirm', requireAdmin, csrfMiddleware, async (req:
 
     const newStatus = action === 'approve' ? 'APPROVED' : 'REJECTED';
     db.prepare('UPDATE tasks SET status = ? WHERE task_id = ?').run(newStatus, task_id);
+
+    // Push approval result to connected agent via WebSocket
+    const machineLabel = task.machine_label;
+    if (machineLabel) {
+      const result: PendingResult = {
+        taskId: task.task_id as unknown as number,
+        action: action as 'approve' | 'reject',
+        timestamp: Date.now(),
+        retryCount: 0,
+      };
+      if (agentRegistry.isConnected(machineLabel)) {
+        agentRegistry.getSession(machineLabel)!.ws.send(JSON.stringify({
+          type: 'APPROVAL_RESULT',
+          taskId: result.taskId,
+          action: result.action,
+          timestamp: result.timestamp,
+        }));
+      } else {
+        agentRegistry.bufferResult(machineLabel, result);
+      }
+    }
 
     // Fire-and-forget callback to root-daemon (C7)
     const callbackPort = process.env.INTERNAL_CALLBACK_PORT ?? '3001';
