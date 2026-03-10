@@ -14,7 +14,7 @@ interface TaskRow {
   status: string;
   created_at: number;
   expires_at: number;
-  output?: string;
+  stdout_snippet?: string;
   machine_label?: string;
 }
 
@@ -70,7 +70,7 @@ function renderIndexPage(
           actionCell = `<a href="/approve?task_id=${escapeHtml(t.task_id)}" style="color:#0070f3">审批</a>`;
         } else if (t.status === 'PENDING' && !expired && isViewer) {
           actionCell = `<a href="/approve?task_id=${escapeHtml(t.task_id)}" style="color:#999">查看</a>`;
-        } else if (t.output) {
+        } else if (t.stdout_snippet) {
           actionCell = `<span style="color:#888">有日志</span>`;
         }
 
@@ -157,7 +157,7 @@ indexRouter.get('/', requireAuth, (req: Request, res: Response) => {
     const countRow = db.prepare('SELECT COUNT(*) as cnt FROM tasks').get() as { cnt: number };
     const total = countRow.cnt;
     const tasks = db
-      .prepare('SELECT task_id, command, description, status, machine_label, created_at, expires_at, output FROM tasks ORDER BY created_at DESC LIMIT ? OFFSET ?')
+      .prepare('SELECT task_id, command, description, status, machine_label, created_at, expires_at, stdout_snippet FROM tasks ORDER BY created_at DESC LIMIT ? OFFSET ?')
       .all(PAGE_SIZE, offset) as TaskRow[];
     res.send(renderIndexPage(tasks, page, total, isViewer));
   } catch (err) {
