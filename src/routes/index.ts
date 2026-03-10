@@ -108,6 +108,18 @@ function renderIndexPage(
     .pagination .info { color: #666; font-size: 0.9em; }
     .viewer-hint { background: #fff8e1; border-left: 4px solid #f0ad4e; padding: 10px 15px; margin-bottom: 15px; font-size: 0.9em; }
     .logout { float: right; font-size: 0.85em; color: #999; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      th { background: #2a2a2a; color: #aaa; }
+      td { border-bottom-color: #444; color: #e0e0e0; }
+      tr:hover td { background: #2a2a2a; }
+      .subtitle { color: #aaa; }
+      .pagination a { color: white; }
+      .pagination a.disabled { background: #444; color: #aaa; }
+      .pagination .info { color: #aaa; }
+      .viewer-hint { background: #2a2a2a; border-left-color: #f0ad4e; color: #e0e0e0; }
+      a { color: #6ab0f5; }
+    }
   </style>
 </head>
 <body>

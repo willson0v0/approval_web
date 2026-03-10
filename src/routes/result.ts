@@ -58,6 +58,11 @@ function renderErrorPage(message: string, task: TaskResult | null): string {
     body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; }
     .error-box { background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px 20px; border-radius: 4px; }
     a { color: #0070f3; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      .error-box { background: #2a2a2a; border-left-color: #ffc107; color: #e0e0e0; }
+      a { color: #6ab0f5; }
+    }
   </style>
 </head>
 <body>
@@ -117,6 +122,15 @@ function renderResultPage(task: TaskResult, logContent: string | null, logError:
     a { color: #0070f3; }
     h3 { margin-top: 0; color: #333; }
     h4 { color: #555; margin-bottom: 6px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      .meta-table td { color: #e0e0e0; }
+      .meta-table td:first-child { color: #aaa; }
+      .error-box { background: #2a2a2a; border-left-color: #ffc107; color: #e0e0e0; }
+      a { color: #6ab0f5; }
+      h3 { color: #e0e0e0; }
+      h4 { color: #aaa; }
+    }
   </style>
 </head>
 <body>

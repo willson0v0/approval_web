@@ -53,6 +53,11 @@ function renderApprovePage(task: Task, csrfToken: string, isViewer = false): str
     .approve-btn { background: #28a745; color: white; }
     .reject-btn { background: #dc3545; color: white; }
     .expired { color: #999; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      .task-info { background: #2a2a2a; border: 1px solid #444; }
+      a { color: #6ab0f5; }
+    }
   </style>
 </head>
 <body>
@@ -126,12 +131,22 @@ function renderResultPage(action: string, taskId: string): string {
 <head>
   <meta charset="UTF-8">
   <title>审批结果</title>
-  <style>body { font-family: sans-serif; max-width: 500px; margin: 80px auto; text-align: center; }</style>
+  <style>
+    body { font-family: sans-serif; max-width: 500px; margin: 80px auto; text-align: center; }
+    .back-btn { display: inline-block; margin-top: 20px; padding: 10px 24px; background: #0070f3; color: white; border-radius: 4px; text-decoration: none; font-size: 0.95em; }
+    a { color: #0070f3; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      a { color: #6ab0f5; }
+      .back-btn { color: white; }
+    }
+  </style>
 </head>
 <body>
   <h1 style="color:${color}">任务${actionText}</h1>
   <p>任务 ID：${escapeHtml(taskId)}</p>
-  <a href="/history">查看历史记录</a> &nbsp; <a href="/approve">返回审批页</a>
+  <p><a href="/history">查看历史记录</a> &nbsp; <a href="/approve">返回审批页</a></p>
+  <a href="/" class="back-btn">← 回到主页</a>
 </body>
 </html>`;
 }

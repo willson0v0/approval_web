@@ -57,6 +57,11 @@ function renderLoginPage(csrfToken: string, nextUrl: string, errorMsg?: string, 
     .hint { color: #888; font-size: 0.9em; margin: 4px 0; }
     input { display: block; width: 100%; padding: 8px; margin: 8px 0; box-sizing: border-box; }
     button { padding: 10px 20px; background: #0070f3; color: white; border: none; cursor: pointer; border-radius: 4px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; color: #e0e0e0; }
+      .hint { color: #aaa; }
+      input { background: #333; color: #e0e0e0; border: 1px solid #444; }
+    }
   </style>
 </head>
 <body>
