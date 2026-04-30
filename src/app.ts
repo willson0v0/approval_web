@@ -60,6 +60,7 @@ export function createApp(): express.Application {
         const task = db.prepare('SELECT * FROM tasks WHERE task_id = ?').get(String(taskId)) as {
           task_id: string; command: string; status: string; machine_label?: string;
           created_at: number; expires_at: number; submitted_by?: string;
+          description?: string;
         } | undefined;
         if (!task) {
           res.status(404).json({ error: 'task not found' });
@@ -76,6 +77,8 @@ export function createApp(): express.Application {
             action: action as 'approve' | 'reject',
             timestamp: Date.now(),
             retryCount: 0,
+            command: task.command,
+            description: task.description,
           };
           if (agentRegistry.isConnected(machineLabel)) {
             agentRegistry.getSession(machineLabel)!.ws.send(JSON.stringify({
@@ -83,6 +86,8 @@ export function createApp(): express.Application {
               taskId: result.taskId,
               action: result.action,
               timestamp: result.timestamp,
+              command: task.command,
+              description: task.description,
             }));
           } else {
             agentRegistry.bufferResult(machineLabel, result);

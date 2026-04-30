@@ -5,6 +5,8 @@ export interface PendingResult {
   action: 'approve' | 'reject';
   timestamp: number;
   retryCount: number;
+  command?: string;
+  description?: string;
 }
 
 export interface AgentSession {
@@ -103,6 +105,8 @@ export class AgentRegistry {
           taskId: result.taskId,
           action: result.action,
           timestamp: result.timestamp,
+          command: result.command,
+          description: result.description,
         }));
         session.flushedTaskIds.add(result.taskId);
       } catch (err) {

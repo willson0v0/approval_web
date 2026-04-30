@@ -270,12 +270,12 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
 
     const rows = db
       .prepare(`
-        SELECT task_id, status FROM tasks
+        SELECT task_id, status, command, description FROM tasks
         WHERE machine_label = ?
           AND status IN ('APPROVED', 'REJECTED')
           AND executed_at IS NULL
       `)
-      .all(machineLabel) as Array<{ task_id: number; status: string }>;
+      .all(machineLabel) as Array<{ task_id: number; status: string; command: string; description?: string }>;
 
     // Filter out tasks already flushed but not yet ACK'd
     const toSend = rows.filter(r => !flushedIds.has(Number(r.task_id)));
@@ -288,6 +288,8 @@ function handleSyncPending(ws: WebSocket, machineLabel: string): void {
         taskId: Number(row.task_id),
         action: row.status === 'APPROVED' ? 'approve' : 'reject',
         timestamp: Date.now(),
+        command: row.command,
+        description: row.description,
       });
     }
   } catch (err) {

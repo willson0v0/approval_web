@@ -53,10 +53,12 @@ function renderApprovePage(task: Task, csrfToken: string, isViewer = false): str
     .approve-btn { background: #28a745; color: white; }
     .reject-btn { background: #dc3545; color: white; }
     .expired { color: #999; }
+    .risk-hint { background:#ffe0e0; border:1px solid #f00; color:#900; padding:10px; border-radius:4px; margin:10px 0; }
     @media (prefers-color-scheme: dark) {
       body { background: #1a1a1a; color: #e0e0e0; }
       .task-info { background: #2a2a2a; border: 1px solid #444; }
       a { color: #6ab0f5; }
+      .risk-hint { background:#3a1a1a; border:1px solid #c05050; color:#f08080; }
     }
   </style>
 </head>
@@ -71,7 +73,7 @@ function renderApprovePage(task: Task, csrfToken: string, isViewer = false): str
     <p><strong>来源会话 ID：</strong>${escapeHtml(task.agent_session_id ?? '未知')}</p>
     <p><strong>到期倒计时：</strong><span id="countdown">${remainingSec}s</span></p>
     <p><strong>任务背景：</strong>${escapeHtml(task.description ?? '（未提供）')}</p>
-    ${task.risk_hint ? `<div style="background:#ffe0e0;border:1px solid #f00;padding:10px;border-radius:4px;margin:10px 0;"><strong>⚠️ 风险提示：</strong>${escapeHtml(task.risk_hint)}</div>` : ''}
+    ${task.risk_hint ? `<div class="risk-hint"><strong>⚠️ 风险提示：</strong>${escapeHtml(task.risk_hint)}</div>` : ''}
     <p><strong>命令：</strong></p>
     <div class="command">${escapeHtml(task.command)}</div>
   </div>
@@ -247,6 +249,8 @@ approveRouter.post('/approve/confirm', requireAdmin, csrfMiddleware, async (req:
         action: action as 'approve' | 'reject',
         timestamp: Date.now(),
         retryCount: 0,
+        command: task.command,
+        description: task.description,
       };
       if (agentRegistry.isConnected(machineLabel)) {
         agentRegistry.getSession(machineLabel)!.ws.send(JSON.stringify({
@@ -254,6 +258,8 @@ approveRouter.post('/approve/confirm', requireAdmin, csrfMiddleware, async (req:
           taskId: result.taskId,
           action: result.action,
           timestamp: result.timestamp,
+          command: task.command,
+          description: task.description,
         }));
       } else {
         agentRegistry.bufferResult(machineLabel, result);
