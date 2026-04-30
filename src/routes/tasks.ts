@@ -239,7 +239,7 @@ tasksRouter.post(
         createdAt: now,
         expiresAt,
         timeoutSec: taskTimeoutSec,
-        agentSessionId: agentSessionId ?? null,
+        agentSessionId: agentSessionId ?? '',
         riskHint: riskHint ?? null,
         submittedAt: now,
       });
