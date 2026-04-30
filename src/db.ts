@@ -58,6 +58,9 @@ export function runMigrations(): void {
     if (!cols.includes('executed_at')) {
       db.exec("ALTER TABLE tasks ADD COLUMN executed_at INTEGER");
     }
+    if (!cols.includes('risk_hint')) {
+      db.exec("ALTER TABLE tasks ADD COLUMN risk_hint TEXT");
+    }
   } finally {
     db.close();
   }
