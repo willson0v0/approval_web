@@ -6,6 +6,7 @@ import { historyRouter } from './routes/history';
 import { healthRouter } from './routes/health';
 import { indexRouter } from './routes/index';
 import { resultRouter } from './routes/result';
+import { tasksRouter } from './routes/tasks';
 import { openReadWrite } from './db';
 import { agentRegistry } from './ws/agent-registry';
 import type { PendingResult } from './ws/agent-registry';
@@ -38,6 +39,7 @@ export function createApp(): express.Application {
   app.use(approveRouter);
   app.use(historyRouter);
   app.use(resultRouter);
+  app.use('/api/tasks', tasksRouter);
 
   // Test-only route: bypass CSRF and session auth for integration tests
   if (process.env.NODE_ENV === 'test') {
@@ -104,6 +106,18 @@ export function createApp(): express.Application {
       return;
     }
     next(err);
+  });
+
+  // Global error handler
+  app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const isDev = process.env.NODE_ENV !== 'production';
+    console.error(err);
+    res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: isDev ? err.message : 'Internal server error',
+      },
+    });
   });
 
   return app;

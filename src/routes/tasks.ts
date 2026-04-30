@@ -223,12 +223,12 @@ tasksRouter.post(
           task_id, command, description, status, machine_label,
           created_at, expires_at, timeout_sec,
           agent_session_id, risk_hint,
-          submitted_at, submitted_by
+          submitted_at
         ) VALUES (
           @taskId, @command, @description, @status, @machineLabel,
           @createdAt, @expiresAt, @timeoutSec,
           @agentSessionId, @riskHint,
-          @submittedAt, @submittedBy
+          @submittedAt
         )`,
       ).run({
         taskId,
@@ -242,7 +242,6 @@ tasksRouter.post(
         agentSessionId: agentSessionId ?? null,
         riskHint: riskHint ?? null,
         submittedAt: now,
-        submittedBy: 'api',
       });
     } catch (err) {
       console.error('[tasks] DB insert failed:', err);
