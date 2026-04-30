@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type { Request, Response, NextFunction } from 'express';
@@ -167,4 +168,51 @@ export function agentAuthMiddleware(req: Request, res: Response, next: NextFunct
   }
   (req as Request & { machineLabel: string }).machineLabel = machineLabel;
   next();
+}
+
+// ─── Nova API Key Auth ────────────────────────────────────────────────────────
+
+/**
+ * Verify a Bearer token against the NOVA_API_KEY environment variable.
+ * Uses crypto.timingSafeEqual() for constant-time comparison.
+ * Returns false if NOVA_API_KEY is not set (fail-close).
+ */
+export function verifyNovaKey(authHeader: string | undefined): boolean {
+  const expected = process.env['NOVA_API_KEY'];
+  if (!expected) {
+    return false; // fail-close: no key configured → deny all
+  }
+  if (!authHeader?.startsWith('Bearer ')) {
+    return false;
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return false;
+  }
+
+  const expectedBuf = Buffer.from(expected, 'utf-8');
+  const actualBuf = Buffer.from(token, 'utf-8');
+
+  if (expectedBuf.length !== actualBuf.length) {
+    return false; // avoid timingSafeEqual throwing on length mismatch
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+/**
+ * Express middleware that validates Authorization: Bearer <token>
+ * against the NOVA_API_KEY environment variable.
+ */
+export function novaAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
+  if (verifyNovaKey(req.headers.authorization)) {
+    next();
+  } else {
+    res.status(401).json({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Invalid or missing API key',
+      },
+    });
+  }
 }
